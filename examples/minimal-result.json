@@ -1,0 +1,71 @@
+{
+  "case_id": "synthetic-minimal-001",
+  "status": "success",
+  "answer": "Compound A reduced response time by 12% relative to placebo under condition C in the synthetic trial.",
+  "assertions": [
+    {
+      "assertion_id": "A001",
+      "text": "Compound A reduced response time by 12% relative to placebo under condition C in the synthetic trial.",
+      "subject": "Compound A",
+      "relation": "decreases",
+      "relation_detail": "reduced",
+      "object": "response time by 12% relative to placebo",
+      "polarity": "positive",
+      "claim_type": "observation",
+      "derivation": "direct",
+      "qualifiers": {
+        "study": "synthetic trial",
+        "condition": "C",
+        "comparator": "placebo",
+        "relative_change": "12%"
+      },
+      "support_status": "supported",
+      "evidence": [
+        {
+          "evidence_id": "E001",
+          "source_id": "S001",
+          "quote": "In the synthetic trial, Compound A reduced response time by 12% relative to placebo under condition C.",
+          "location": {
+            "line_start": 1,
+            "line_end": 1,
+            "char_start": 0,
+            "char_end": 102
+          },
+          "role": "main",
+          "match_type": "exact",
+          "supports": "Establishes the subject, direction, outcome, relative change, comparator, trial scope, and condition."
+        }
+      ],
+      "confidence": {
+        "level": "high",
+        "rationale": "One direct, complete sentence supports all assertion components in this synthetic example."
+      },
+      "notes": "Synthetic example only; no external efficacy claim is made."
+    }
+  ],
+  "sources": [
+    {
+      "source_id": "S001",
+      "file_name": "minimal-source.txt",
+      "sha256": "2141f438bc7861335c8cf7447490a4b1f920cb9775e562834ff695fe77556754",
+      "title": "Synthetic minimal source",
+      "authors": [],
+      "year": null,
+      "doi": null,
+      "url": null,
+      "version": "1",
+      "source_type": "other",
+      "metadata_notes": "Invented text supplied solely to demonstrate the interface."
+    }
+  ],
+  "uncertainty": [],
+  "change_records": [
+    {
+      "sequence": 1,
+      "operation": "created",
+      "target_ids": ["A001", "E001", "S001"],
+      "reason": "Created the synthetic minimal interface example.",
+      "validation_errors": 0
+    }
+  ]
+}

@@ -1,0 +1,149 @@
+{
+  "synthetic": true,
+  "formal_test": false,
+  "description": "Twenty reusable assertion-writing examples using invented scientific content. They are patterns, not official answers or measured findings.",
+  "assertion_count": 20,
+  "items": [
+    {
+      "example_id": "EX01",
+      "task": "Split coordinated outcomes.",
+      "source_text": "In synthetic cells, Treatment X increased viability and reduced migration.",
+      "assertion": {"text": "Treatment X increased viability in synthetic cells.", "subject": "Treatment X", "relation": "increases", "object": "viability", "qualifiers": {"model": "synthetic cells"}},
+      "evidence_quote": "In synthetic cells, Treatment X increased viability"
+    },
+    {
+      "example_id": "EX02",
+      "task": "Retain the sibling outcome as a separate assertion.",
+      "source_text": "In synthetic cells, Treatment X increased viability and reduced migration.",
+      "assertion": {"text": "Treatment X reduced migration in synthetic cells.", "subject": "Treatment X", "relation": "decreases", "object": "migration", "qualifiers": {"model": "synthetic cells"}},
+      "evidence_quote": "In synthetic cells, Treatment X increased viability and reduced migration."
+    },
+    {
+      "example_id": "EX03",
+      "task": "Preserve association rather than infer causation.",
+      "source_text": "In the synthetic cohort, biomarker B was associated with longer survival.",
+      "assertion": {"text": "Biomarker B was associated with longer survival in the synthetic cohort.", "subject": "biomarker B", "relation": "associates_with", "object": "longer survival", "qualifiers": {"population": "synthetic cohort"}},
+      "evidence_quote": "In the synthetic cohort, biomarker B was associated with longer survival."
+    },
+    {
+      "example_id": "EX04",
+      "task": "Preserve the comparator and relative-change semantics.",
+      "source_text": "Under condition C, Compound A reduced response time by 12% relative to placebo.",
+      "assertion": {"text": "Compound A reduced response time by 12% relative to placebo under condition C.", "subject": "Compound A", "relation": "decreases", "object": "response time by 12% relative to placebo", "qualifiers": {"condition": "C"}},
+      "evidence_quote": "Under condition C, Compound A reduced response time by 12% relative to placebo."
+    },
+    {
+      "example_id": "EX05",
+      "task": "Retain negation.",
+      "source_text": "Enzyme E did not alter substrate affinity in the synthetic assay.",
+      "assertion": {"text": "Enzyme E did not alter substrate affinity in the synthetic assay.", "subject": "Enzyme E", "relation": "other", "relation_detail": "alter", "object": "substrate affinity", "polarity": "negative", "qualifiers": {"assay": "synthetic"}},
+      "evidence_quote": "Enzyme E did not alter substrate affinity"
+    },
+    {
+      "example_id": "EX06",
+      "task": "Do not equate a non-significant difference with equivalence.",
+      "source_text": "The synthetic groups showed no statistically significant difference in mass.",
+      "assertion": {"text": "The synthetic study reported no statistically significant difference in mass between the groups.", "subject": "synthetic study", "relation": "reports", "object": "no statistically significant between-group difference in mass", "polarity": "negative", "qualifiers": {"result": "not statistically significant; equivalence not established"}},
+      "evidence_quote": "no statistically significant difference in mass"
+    },
+    {
+      "example_id": "EX07",
+      "task": "Retain author hedging.",
+      "source_text": "The authors suggest that Factor F may promote crystallization in the synthetic mixture.",
+      "assertion": {"text": "Factor F may promote crystallization in the synthetic mixture, according to the authors' interpretation.", "subject": "Factor F", "relation": "activates", "object": "crystallization", "derivation": "author_inference", "qualifiers": {"hedge": "may", "system": "synthetic mixture"}},
+      "evidence_quote": "Factor F may promote crystallization in the synthetic mixture"
+    },
+    {
+      "example_id": "EX08",
+      "task": "Separate prediction from observation.",
+      "source_text": "The synthetic model predicted storm intensity.",
+      "assertion": {"text": "The synthetic model predicted storm intensity.", "subject": "synthetic model", "relation": "predicts", "object": "storm intensity", "claim_type": "prediction", "qualifiers": {}},
+      "evidence_quote": "The synthetic model predicted storm intensity"
+    },
+    {
+      "example_id": "EX09",
+      "task": "Keep dose and duration attached to an effect.",
+      "source_text": "Synthetic mice received 5 mg/kg Agent D daily for 7 days; body weight decreased by 4%.",
+      "assertion": {"text": "Body weight decreased by 4% in synthetic mice receiving Agent D at 5 mg/kg daily for 7 days.", "subject": "body weight", "relation": "decreases", "object": "by 4%", "derivation": "direct", "qualifiers": {"population": "synthetic mice receiving Agent D", "dose": "5 mg/kg", "schedule": "daily for 7 days", "causality": "not asserted by the source"}},
+      "evidence_quote": "Synthetic mice received 5 mg/kg Agent D daily for 7 days; body weight decreased by 4%."
+    },
+    {
+      "example_id": "EX10",
+      "task": "Distinguish percentage points from percent.",
+      "source_text": "In the synthetic survey, approval rose from 40% to 48%.",
+      "assertion": {"text": "Approval increased from 40% to 48% (8 percentage points) in the synthetic survey.", "subject": "approval", "relation": "increases", "object": "from 40% to 48% (8 percentage points)", "qualifiers": {"dataset": "synthetic survey"}},
+      "evidence_quote": "approval rose from 40% to 48%"
+    },
+    {
+      "example_id": "EX11",
+      "task": "Keep subgroup scopes separate.",
+      "source_text": "In synthetic adults, Treatment G lowered score S; in synthetic children receiving Treatment G, score S was unchanged.",
+      "assertion": {"text": "Treatment G lowered score S in synthetic adults.", "subject": "Treatment G", "relation": "decreases", "object": "score S", "qualifiers": {"population": "synthetic adults"}},
+      "evidence_quote": "In synthetic adults, Treatment G lowered score S"
+    },
+    {
+      "example_id": "EX12",
+      "task": "Retain the null sibling result for the other subgroup.",
+      "source_text": "In synthetic adults, Treatment G lowered score S; in synthetic children receiving Treatment G, score S was unchanged.",
+      "assertion": {"text": "Score S was unchanged with Treatment G in synthetic children.", "subject": "Treatment G", "relation": "unchanged", "object": "score S", "qualifiers": {"population": "synthetic children"}},
+      "evidence_quote": "in synthetic children receiving Treatment G, score S was unchanged"
+    },
+    {
+      "example_id": "EX13",
+      "task": "Represent a method assertion without turning it into an outcome.",
+      "source_text": "The synthetic study used protocol P to measure conductivity.",
+      "assertion": {"text": "The synthetic study used protocol P to measure conductivity.", "subject": "synthetic study", "relation": "uses", "object": "protocol P", "claim_type": "method", "qualifiers": {"purpose": "measure conductivity"}},
+      "evidence_quote": "used protocol P to measure conductivity"
+    },
+    {
+      "example_id": "EX14",
+      "task": "Keep a recommendation distinct from efficacy evidence.",
+      "source_text": "For the synthetic workflow, the authors recommend calibration before each run.",
+      "assertion": {"text": "The authors recommend calibration before each run in the synthetic workflow.", "subject": "authors", "relation": "recommends", "object": "calibration before each run", "claim_type": "recommendation", "qualifiers": {"workflow": "synthetic"}},
+      "evidence_quote": "the authors recommend calibration before each run"
+    },
+    {
+      "example_id": "EX15",
+      "task": "Represent a definition.",
+      "source_text": "In this synthetic report, response R is defined as the time to baseline.",
+      "assertion": {"text": "Response R is defined as the time to baseline in the synthetic report.", "subject": "response R", "relation": "defines", "object": "time to baseline", "claim_type": "definition", "qualifiers": {"source_scope": "synthetic report"}},
+      "evidence_quote": "response R is defined as the time to baseline"
+    },
+    {
+      "example_id": "EX16",
+      "task": "Retain an explicit uncertainty interval.",
+      "source_text": "The synthetic estimate was 2.4 units (95% interval: 2.1–2.7).",
+      "assertion": {"text": "The synthetic estimate was 2.4 units with a 95% interval of 2.1–2.7 units.", "subject": "synthetic estimate", "relation": "measures", "object": {"value": 2.4, "unit": "units", "interval_95": [2.1, 2.7]}, "qualifiers": {}},
+      "evidence_quote": "2.4 units (95% interval: 2.1–2.7)"
+    },
+    {
+      "example_id": "EX17",
+      "task": "Do not change the direction of a comparison.",
+      "source_text": "Method M achieved lower error than Method N on the synthetic benchmark.",
+      "assertion": {"text": "Method M achieved lower error than Method N on the synthetic benchmark.", "subject": "Method M", "relation": "outperforms", "object": "Method N", "qualifiers": {"endpoint": "error", "direction": "lower", "dataset": "synthetic benchmark"}},
+      "evidence_quote": "Method M achieved lower error than Method N"
+    },
+    {
+      "example_id": "EX18",
+      "task": "Separate mechanism interpretation from an observed correlation.",
+      "source_text": "Signal Q correlated with yield; the authors interpreted this as evidence that Q mediates synthesis.",
+      "assertion": {"text": "The authors interpreted signal Q as mediating synthesis.", "subject": "signal Q", "relation": "mediates", "object": "synthesis", "derivation": "author_inference", "qualifiers": {"basis": "correlation with yield"}},
+      "evidence_quote": "the authors interpreted this as evidence that Q mediates synthesis"
+    },
+    {
+      "example_id": "EX19",
+      "task": "Preserve source-reported conflict without choosing a winner.",
+      "source_text": "Synthetic experiment 1 found an increase, whereas synthetic experiment 2 found no change in metric Z.",
+      "assertion": {"text": "Synthetic experiment 2 found no change in metric Z, conflicting with experiment 1.", "subject": "synthetic experiment 2", "relation": "unchanged", "object": "metric Z", "support_status": "supported", "qualifiers": {"conflict": "experiment 1 found an increase"}},
+      "evidence_quote": "synthetic experiment 2 found no change in metric Z",
+      "additional_evidence": [{"role": "counterevidence", "quote": "Synthetic experiment 1 found an increase"}]
+    },
+    {
+      "example_id": "EX20",
+      "task": "Use a domain predicate fallback without losing the original relation.",
+      "source_text": "In the synthetic crystal, Atom A occupies site T.",
+      "assertion": {"text": "Atom A occupies site T in the synthetic crystal.", "subject": "Atom A", "relation": "other", "relation_detail": "occupies", "object": "site T", "qualifiers": {"system": "synthetic crystal"}},
+      "evidence_quote": "Atom A occupies site T"
+    }
+  ]
+}
