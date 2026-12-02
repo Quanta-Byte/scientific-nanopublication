@@ -1,0 +1,40 @@
+{
+  "schema": "nanopublication/input/v1",
+  "case_id": "synthetic-minimal-001",
+  "source": {
+    "source_id": "src:synthetic-minimal",
+    "title": "Synthetic evidence example",
+    "authors": [],
+    "year": null,
+    "version": "synthetic-v1",
+    "version_type": "unknown",
+    "doi": null,
+    "arxiv": null,
+    "url": null,
+    "venue": null,
+    "material_path": "minimal-source.txt",
+    "sha256": "2141f438bc7861335c8cf7447490a4b1f920cb9775e562834ff695fe77556754"
+  },
+  "coverage": {
+    "scope": "full_text",
+    "included_sections": [],
+    "excluded_sections": [],
+    "reason": "The source is one explicitly synthetic sentence."
+  },
+  "output_contract": {
+    "type": "object",
+    "required": ["schema", "case_id", "source", "coverage", "nanopublications", "conflicts", "uncertainties", "status", "status_reason"],
+    "properties": {
+      "schema": {"const": "nanopublication/result/v1"},
+      "case_id": {"type": "string"},
+      "source": {"type": "object"},
+      "coverage": {"type": "object"},
+      "nanopublications": {"type": "array"},
+      "conflicts": {"type": "array"},
+      "uncertainties": {"type": "array"},
+      "status": {"type": "string", "enum": ["success", "partial", "failed"]},
+      "status_reason": {"type": "string"}
+    },
+    "additionalProperties": true
+  }
+}
