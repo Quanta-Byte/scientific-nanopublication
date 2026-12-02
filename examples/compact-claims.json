@@ -1,0 +1,35 @@
+{
+  "status": "success",
+  "status_reason": "",
+  "coverage_reason": "The supplied one-sentence source is explicitly synthetic.",
+  "claims": [
+    {
+      "assertion": "In the synthetic trial, Compound A reduced response time by 12% relative to placebo under condition C.",
+      "claim_type": "result",
+      "subject": "Compound A",
+      "predicate": "decreases",
+      "predicate_surface": "reduced",
+      "object": "response time by 12%",
+      "qualifiers": {
+        "scope": "synthetic trial",
+        "conditions": "condition C",
+        "comparator": "placebo",
+        "units": "% relative reduction"
+      },
+      "polarity": "affirm",
+      "modality": "asserted",
+      "confidence": {
+        "level": "high",
+        "basis": "text_explicit",
+        "reason": "The quote states the direction, value, comparator, condition and trial scope."
+      },
+      "evidence": [
+        {
+          "candidate": "CAND0001",
+          "covers": ["subject", "predicate", "object", "scope", "condition", "comparator", "number"],
+          "why_not_shorter": "The full sentence retains both the trial scope and the condition."
+        }
+      ]
+    }
+  ]
+}

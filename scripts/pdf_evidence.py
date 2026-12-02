@@ -89,9 +89,11 @@ def index_pdf(args):
     pdf = Path(args.pdf)
     if not pdf.is_file():
         raise ValueError(f"PDF not found: {pdf}")
+    layout = getattr(args, "layout", False)
+    command = ["pdftotext"] + (["-layout"] if layout else []) + [str(pdf), "-"]
     try:
         result = subprocess.run(
-            ["pdftotext", "-layout", str(pdf), "-"],
+            command,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             check=False,
@@ -139,7 +141,7 @@ def index_pdf(args):
             "tool": "pdftotext",
             "method": "text_layer",
             "version": tool_version(),
-            "layout": True,
+            "layout": layout,
             "page_separator": "form-feed",
             "offset_convention": "0-based, end-exclusive within each page text",
         },

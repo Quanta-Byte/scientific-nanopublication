@@ -21,6 +21,8 @@ import sys
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
+from pdf_evidence import find_quote
+
 
 CANONICAL_SCHEMA = "nanopublication/result/v1"
 INPUT_SCHEMA = "nanopublication/input/v1"
@@ -225,7 +227,49 @@ def canonical_result(document: Dict[str, Any]) -> Dict[str, Any]:
     return result
 
 
-def generic_evidence(item: Any, claim_id: str, index: int, source_id: Any) -> Dict[str, Any]:
+def indexed_locations(work: Path, source: Dict[str, Any], claims: List[Any]) -> Dict[Any, Any]:
+    """Attach page offsets only for an unambiguous indexed anchor and quote."""
+    try:
+        index = read_json(work / "source.index.json")
+        if index.get("sha256") != source.get("sha256"):
+            return {}
+        with (work / "anchors.csv").open(encoding="utf-8-sig", newline="") as handle:
+            anchors = {item["anchor_id"]: item for item in csv.DictReader(handle)}
+    except (OSError, ValueError, AttributeError, KeyError):
+        return {}
+    locations: Dict[Any, Any] = {}
+    for claim in claims:
+        for evidence in claim.get("evidence", []):
+            if not isinstance(evidence, dict):
+                continue
+            page, anchor_id, quote = (evidence.get(field) for field in ("page", "anchor_id", "quote"))
+            if not isinstance(page, int) or not isinstance(anchor_id, str) or not isinstance(quote, str) or not quote:
+                continue
+            anchor = anchors.get(anchor_id)
+            if not anchor or quote not in anchor["text"]:
+                continue
+            location = {"section": anchor["section"] or None}
+            entry = {"location": location}
+            locations[page, anchor_id, quote] = entry
+            try:
+                matches = find_quote(index, anchor["text"], page)["matches"]
+            except ValueError:
+                continue
+            if len(matches) != 1:
+                continue
+            anchor_match = matches[0]
+            excerpt = {"pages": [{"pdf_page": page, "text": anchor_match["matched_text"]}]}
+            matches = find_quote(excerpt, quote, page)["matches"]
+            if len(matches) == 1:
+                match = matches[0]
+                location["char_start"] = anchor_match["char_start"] + match["char_start"]
+                location["char_end"] = anchor_match["char_start"] + match["char_end"]
+                entry["match_type"] = match["match_type"]
+    return locations
+
+
+def generic_evidence(item: Any, claim_id: str, index: int, source_id: Any,
+                     locations: Optional[Dict[Tuple[Any, Any, Any], Dict[str, Any]]] = None) -> Dict[str, Any]:
     evidence = item if isinstance(item, dict) else {}
     support = evidence.get("support")
     role = {"direct": "main", "indirect": "premise", "contradicts": "counterevidence"}.get(
@@ -246,13 +290,16 @@ def generic_evidence(item: Any, claim_id: str, index: int, source_id: Any) -> Di
         "pdf_page": evidence.get("page") if isinstance(evidence.get("page"), int) else None,
         "anchor_id": anchor_id,
     }
+    quote = evidence.get("quote") if isinstance(evidence.get("quote"), str) else ""
+    indexed = (locations or {}).get((location["pdf_page"], anchor_id, quote), {})
+    location.update(indexed.get("location", {}))
     return {
         "evidence_id": evidence_id,
         "source_id": source_id if isinstance(source_id, str) else "",
-        "quote": evidence.get("quote") if isinstance(evidence.get("quote"), str) else "",
+        "quote": quote,
         "location": location,
         "role": role,
-        "match_type": "exact",
+        "match_type": indexed.get("match_type", "exact"),
         "supports": supports,
         "covers": copy.deepcopy(covers),
         "why_not_shorter": evidence.get("why_not_shorter"),
@@ -261,10 +308,11 @@ def generic_evidence(item: Any, claim_id: str, index: int, source_id: Any) -> Di
     }
 
 
-def generic_assertion(claim: Dict[str, Any], source_id: Any) -> Dict[str, Any]:
+def generic_assertion(claim: Dict[str, Any], source_id: Any,
+                      locations: Optional[Dict[Tuple[Any, Any, Any], Dict[str, Any]]] = None) -> Dict[str, Any]:
     claim_id = str(claim["id"])
     evidence_items = [
-        generic_evidence(item, claim_id, index, source_id)
+        generic_evidence(item, claim_id, index, source_id, locations)
         for index, item in enumerate(claim.get("evidence", []))
     ]
     original_supports = [
@@ -932,7 +980,8 @@ def export(work: Path, out: Path, case_argument: str) -> Tuple[int, Dict[str, An
         if not isinstance(reported_hashes, dict) or not isinstance(reported_hashes.get("nanopubs.json"), str):
             stale.append("missing input_sha256 binding")
         else:
-            for name, reported in reported_hashes.items():
+            for name in ("nanopubs.json", "anchors.csv", "candidates.jsonl"):
+                reported = reported_hashes.get(name)
                 current_path = work / name
                 if not isinstance(reported, str) or not current_path.is_file() or sha256_file(current_path) != reported:
                     stale.append(name)
@@ -946,10 +995,13 @@ def export(work: Path, out: Path, case_argument: str) -> Tuple[int, Dict[str, An
     claims = canonical["nanopublications"]
     source = canonical["source"] if isinstance(canonical["source"], dict) else {}
     source_id = source.get("source_id")
-    assertions = [] if fatal else [generic_assertion(claim, source_id) for claim in claims]
+    locations = indexed_locations(work, source, claims) if claims else {}
+    assertions = [] if fatal else [generic_assertion(claim, source_id, locations) for claim in claims]
     sources = [] if fatal else generic_source(source)
     uncertainty = [] if fatal else generic_uncertainties(canonical["uncertainties"])
     issue_start = len(uncertainty) + 1
+    if canonical["status"] == "success" and not verification_supplied:
+        errors.append("Success requires a verification report bound to the current assertions and source anchors.")
     actual_issues = list(errors)
     if verification_error_count:
         actual_issues.append("Supplied verification reported %d blocking and %d major errors." % (blocking, major))
@@ -1105,6 +1157,9 @@ def export(work: Path, out: Path, case_argument: str) -> Tuple[int, Dict[str, An
                 "quote": evidence["quote"],
                 "pdf_page": evidence["location"]["pdf_page"],
                 "anchor_id": evidence["location"]["anchor_id"],
+                "section": evidence["location"].get("section"),
+                "char_start": evidence["location"].get("char_start"),
+                "char_end": evidence["location"].get("char_end"),
                 "role": evidence["role"],
                 "match_type": evidence["match_type"],
                 "supports": evidence["supports"],
@@ -1116,7 +1171,7 @@ def export(work: Path, out: Path, case_argument: str) -> Tuple[int, Dict[str, An
     ]
     evidence_fields = [
         "evidence_id", "assertion_id", "source_id", "quote", "pdf_page",
-        "anchor_id", "role", "match_type", "supports",
+        "anchor_id", "section", "char_start", "char_end", "role", "match_type", "supports",
     ]
     jsonl = "".join(stable_json(claim) + "\n" for claim in claims)
     artifacts = {

@@ -16,36 +16,38 @@ import pdf_evidence
 GENERATED_FILES = [
     "source.index.json", "anchors.csv", "full.md", "digest.md",
     "candidates.jsonl", "candidates.md", "paper.json",
-    "parse_summary.json", "nanopubs.json",
+    "parse_summary.json", "nanopubs.json", "case_seed.json",
 ]
 SOURCE_FIELDS = [
     "source_id", "title", "authors", "year", "version", "version_type",
     "doi", "arxiv", "url", "venue", "material_path", "sha256",
 ]
 SUPPORTED_SUFFIXES = {".pdf", ".txt", ".md"}
-REFERENCE_HEADING = re.compile(r"^(?:\d+(?:\.\d+)*\.?\s+)?(?:references|bibliography|acknowledg(?:e)?ments?)$", re.I)
+REFERENCE_HEADING = re.compile(r"(?:references|bibliography|acknowledg(?:e)?ments?|参考文献|致谢)", re.I)
 NUMBER_RE = re.compile(r"(?<![\w.])[-+]?\d+(?:,\d{3})*(?:\.\d+)?(?:[eE][-+]?\d+)?(?:\s?(?:%|ppm|ppb))?")
+SECTION_NUMBER = re.compile(r"^\d+(?:\.\d+)*[.)、]?\s+")
 
 
 def write_json(path, value):
     pdf_evidence.write_json(path, value)
 
 
-def clean_line(value):
-    """Join wrapped lines without silently removing possibly meaningful characters."""
-    value = value.strip()
-    # Undo only an ASCII end-of-line hyphenation between two ASCII letters.
-    return re.sub(r"(?<=[A-Za-z])-\s*$", "", value)
-
-
 def paragraph_text(raw):
-    return " ".join(part for part in (clean_line(line) for line in raw.splitlines()) if part)
+    # Normalize layout whitespace while preserving punctuation, units and signs.
+    return " ".join(raw.split())
+
+
+def section_key(value):
+    text = " ".join(str(value or "").split()).strip(":：").casefold()
+    text = SECTION_NUMBER.sub("", text)
+    return {"摘要": "abstract", "引言": "introduction", "方法": "methods",
+            "结果": "results", "讨论": "discussion", "结论": "conclusion"}.get(text, text)
 
 
 def looks_like_heading(text):
     if len(text) > 160 or not text:
         return False
-    if re.match(r"^(?:\d+(?:\.\d+)*\.?\s+)?(?:abstract|introduction|background|methods?|materials and methods|results?(?: and discussion)?|discussion|conclusions?|limitations?|references|bibliography|acknowledg(?:e)?ments?)\s*:?$", text, re.I):
+    if re.fullmatch(r"abstract|introduction|background|methods?|materials and methods|results?(?: and discussion)?|discussion|conclusions?|limitations?|references|bibliography|acknowledg(?:e)?ments?|参考文献|致谢", section_key(text)):
         return True
     return bool(re.match(r"^\d+(?:\.\d+)*\.?\s+[A-Z][^.!?]{1,120}$", text))
 
@@ -86,9 +88,9 @@ def build_anchors(index):
             elif looks_like_heading(text):
                 section = re.sub(r"\s*:$", "", text)
             lowered = text.lower()
-            if lowered.startswith(("figure", "fig.")):
+            if re.match(r"^(?:(?:figure|fig\.)\s*[a-z]?\d|图\s*[a-z]?\d)", lowered):
                 prefix, kind = "f", "figure"
-            elif lowered.startswith("table"):
+            elif re.match(r"^(?:table\s*[a-z]?\d|表\s*[a-z]?\d|table\s+[ivx]+\b)", lowered):
                 prefix, kind = "t", "table"
             elif lowered.startswith("equation"):
                 prefix, kind = "e", "equation"
@@ -105,7 +107,7 @@ def build_anchors(index):
                 "text": text,
             }
             anchors.append(anchor)
-            if section and REFERENCE_HEADING.match(str(section).strip()):
+            if section and REFERENCE_HEADING.fullmatch(section_key(section)):
                 excluded.add(anchor["anchor_id"])
     return anchors, excluded
 
@@ -114,8 +116,10 @@ def split_sentences(text):
     """Conservative sentence spans; every result is an exact substring of text."""
     spans = []
     start = 0
-    for match in re.finditer(r"[.!?](?:[\"')\]]+)?(?=\s|$)", text):
+    for match in re.finditer(r"[.!?](?:[\"')\]]+)?(?=\s|$)|[。！？]+[”’」』）]*", text):
         end = match.end()
+        if re.search(r"\b(?:e\.g|i\.e|et al|fig|eq|ref|vs|dr|no)\.$", text[max(start, end - 9):end], re.I):
+            continue
         piece = text[start:end].strip()
         if piece:
             leading = len(text[start:end]) - len(text[start:end].lstrip())
@@ -142,28 +146,30 @@ def candidate_priority(text, numbers):
 def build_candidates(anchors, excluded, coverage=None):
     coverage = coverage if isinstance(coverage, dict) else {}
     included = {
-        " ".join(value.split()).casefold() for value in coverage.get("included_sections", [])
+        section_key(value) for value in coverage.get("included_sections", [])
         if isinstance(value, str) and value.strip()
     } if isinstance(coverage.get("included_sections"), list) else set()
     excluded_sections = {
-        " ".join(value.split()).casefold() for value in coverage.get("excluded_sections", [])
+        section_key(value) for value in coverage.get("excluded_sections", [])
         if isinstance(value, str) and value.strip()
     } if isinstance(coverage.get("excluded_sections"), list) else set()
     scope = coverage.get("scope")
     candidates = []
     for anchor in anchors:
-        if anchor["anchor_id"] in excluded:
+        if anchor["kind"] == "heading":
             continue
-        section_key = " ".join(str(anchor["section"] or "").split()).casefold()
-        if included and section_key not in included:
+        section = section_key(anchor["section"])
+        if anchor["anchor_id"] in excluded and section not in included:
             continue
-        if section_key in excluded_sections:
+        if included and section not in included:
             continue
-        if scope == "abstract_only" and not re.search(r"(?:^|\s)abstract$", section_key):
+        if section in excluded_sections:
+            continue
+        if scope == "abstract_only" and section != "abstract":
             continue
         if scope == "figures_and_tables" and anchor["kind"] not in ("figure", "table"):
             continue
-        for sentence, _, _ in split_sentences(anchor["text"]):
+        for sentence, start, end in split_sentences(anchor["text"]):
             # Defend the evidence invariant even if the splitter is changed later.
             if sentence not in anchor["text"]:
                 continue
@@ -174,6 +180,8 @@ def build_candidates(anchors, excluded, coverage=None):
                 "page": anchor["page"],
                 "section": anchor["section"] or "",
                 "text": sentence,
+                "start": start,
+                "end": end,
                 "numbers": numbers,
                 "priority": candidate_priority(sentence, numbers),
             })
@@ -208,12 +216,13 @@ def read_text_source(path):
 
 def discover_material(input_dir):
     files = sorted(
-        (p for p in input_dir.iterdir() if p.is_file() and p.suffix.lower() in SUPPORTED_SUFFIXES),
-        key=lambda p: p.name.lower(),
+        (p for p in input_dir.rglob("*") if p.is_file() and p.suffix.lower() in SUPPORTED_SUFFIXES
+         and p.name.casefold() not in {"task.md", "readme.md"}),
+        key=lambda p: (p.suffix.lower() != ".pdf", p.relative_to(input_dir).as_posix().casefold()),
     )
     if not files:
         raise ValueError("No supported PDF, TXT, or MD primary material was found in the input directory.")
-    return files[0], (["Multiple supported materials were present; selected %s deterministically by filename. Verify that it is the primary material." % files[0].name] if len(files) > 1 else [])
+    return files[0], (["Multiple supported materials were present; provisional selection: %s. Confirm the primary material from the case." % files[0].relative_to(input_dir)] if len(files) > 1 else [])
 
 
 def resolve_material(case, args):
@@ -222,22 +231,19 @@ def resolve_material(case, args):
     declared = source.get("material_path")
     explicit = Path(args.text).expanduser() if args.text else None
     input_dir = Path(args.input)
+    if explicit:
+        if not explicit.is_file():
+            raise ValueError("--text material was not found: %s" % explicit)
+        if declared and (input_dir / str(declared)).resolve() != explicit.resolve():
+            warnings.append("Explicit source differs from source.material_path; confirm source identity.")
+        return explicit.resolve(), warnings
     if declared:
         path = Path(str(declared)).expanduser()
         if not path.is_absolute():
             path = input_dir / path
         if path.is_file():
-            if explicit and explicit.resolve() != path.resolve():
-                warnings.append("source.material_path took precedence over the different --text path.")
             return path.resolve(), warnings
-        if explicit:
-            warnings.append("Declared source.material_path was not found; using --text instead.")
-        else:
-            raise ValueError("Declared source.material_path was not found: %s" % path)
-    if explicit:
-        if not explicit.is_file():
-            raise ValueError("--text material was not found: %s" % explicit)
-        return explicit.resolve(), warnings
+        raise ValueError("Declared source.material_path was not found: %s" % path)
     path, more_warnings = discover_material(input_dir)
     return path.resolve(), warnings + more_warnings
 
@@ -283,7 +289,7 @@ def write_anchor_products(out, anchors, candidates, index):
             handle.write(json.dumps(candidate, ensure_ascii=False) + "\n")
     lines = ["# Extraction candidates", ""]
     for item in candidates:
-        lines.extend(["## %s | %s | page %s | priority %s" % (item["candidate_id"], item["anchor_id"], item["page"], item["priority"]), item["text"], ""])
+        lines.extend(["## %s | %s | page %s | %s | %s" % (item["candidate_id"], item["anchor_id"], item["page"], item["section"] or "unlabeled", item["priority"]), item["text"], ""])
     (out / "candidates.md").write_text("\n".join(lines), encoding="utf-8")
 
 
@@ -333,7 +339,8 @@ def run(args):
         digest = pdf_evidence.sha256_file(material)
         index_path = out / "source.index.json"
         if material.suffix.lower() == ".pdf":
-            pdf_args = argparse.Namespace(pdf=str(material), out=str(index_path), timeout_seconds=args.timeout_seconds)
+            pdf_args = argparse.Namespace(pdf=str(material), out=str(index_path),
+                                          timeout_seconds=args.timeout_seconds, layout=args.layout)
             # index_pdf emits its own summary; keep this command's stdout to one JSON line.
             with contextlib.redirect_stdout(io.StringIO()):
                 pdf_evidence.index_pdf(pdf_args)
@@ -344,11 +351,15 @@ def run(args):
             index = read_text_source(material)
             write_json(index_path, index)
         anchors, excluded = build_anchors(index)
-        coverage = case.get("coverage") if isinstance(case.get("coverage"), dict) else {}
+        coverage = make_nanopubs(case, material, digest, "success", None)["coverage"]
         candidates = build_candidates(anchors, excluded, coverage)
         write_anchor_products(out, anchors, candidates, index)
         write_digest(out, anchors, index)
         warnings = selection_warnings + list(index.get("warnings", []))
+        case_source = case.get("source") if isinstance(case.get("source"), dict) else {}
+        declared_hash = case_source.get("sha256")
+        if declared_hash and str(declared_hash).lower() != digest:
+            warnings.append("The selected source SHA-256 differs from the hash declared in the case.")
         if not anchors:
             status = "no_text"
             reason = "The selected material yielded no usable text; extraction is waiting for OCR or a readable source."
@@ -358,11 +369,12 @@ def run(args):
         else:
             status = "success"
             reason = "Parsing succeeded; nanopublications await human/model assertion extraction and evidence review."
-        if selection_warnings:
-            if status != "no_text":
-                status = "partial"
-            reason += " Material selection requires review: " + " ".join(selection_warnings)
-        case_source = case.get("source") if isinstance(case.get("source"), dict) else {}
+        if warnings and status != "no_text":
+            status = "partial"
+            reason = "Source preparation requires review: " + " ".join(warnings)
+        if anchors and not candidates:
+            status = "partial"
+            reason += " No candidate matched the requested coverage; inspect full.md and the section map."
         paper = {
             "case_id": case["case_id"], "source": case_source.get("source_id") or material.name,
             "source_file_name": material.name,
@@ -378,7 +390,9 @@ def run(args):
         summary["excluded_anchor_count"] = len(excluded)
         summary["source_index_status"] = index.get("status")
         write_json(out / "parse_summary.json", summary)
-        write_json(out / "nanopubs.json", make_nanopubs(case, material, digest, status, reason))
+        seed = make_nanopubs(case, material, digest, status, reason)
+        write_json(out / "case_seed.json", seed)
+        write_json(out / "nanopubs.json", seed)
         code = 3 if status in ("partial", "no_text") else 0
     except (ValueError, OSError, UnicodeError, json.JSONDecodeError) as exc:
         reason = str(exc)
@@ -389,12 +403,14 @@ def run(args):
             "material_path": str(material) if material else None, "sha256": digest,
             "page_count": len(index.get("pages", [])), "paragraph_count": len(anchors),
             "candidate_count": len(candidates), "empty_pages": index.get("empty_pages", []),
-            "generated_files": ["parse_summary.json", "nanopubs.json"],
+            "generated_files": ["parse_summary.json", "nanopubs.json", "case_seed.json"],
             "status": status, "status_reason": reason,
         }
         try:
             write_json(out / "parse_summary.json", dict(base, warnings=[reason]))
-            write_json(out / "nanopubs.json", make_nanopubs(case if isinstance(case, dict) else {}, material, digest, status, reason))
+            seed = make_nanopubs(case if isinstance(case, dict) else {}, material, digest, status, reason)
+            write_json(out / "case_seed.json", seed)
+            write_json(out / "nanopubs.json", seed)
         except OSError as write_exc:
             reason += "; additionally could not write failure artifacts: %s" % write_exc
         print(json.dumps({"status": status, "message": reason}, ensure_ascii=False), file=sys.stderr)
@@ -412,6 +428,7 @@ def parser():
     root.add_argument("--input", required=True)
     root.add_argument("--out", required=True)
     root.add_argument("--text")
+    root.add_argument("--layout", action="store_true", help="Preserve PDF grid layout for a table-focused work directory.")
     root.add_argument("--timeout-seconds", type=int, default=120)
     return root
 

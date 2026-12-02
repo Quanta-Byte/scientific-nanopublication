@@ -19,6 +19,8 @@ from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
+from prepare_case import REFERENCE_HEADING, section_key
+
 
 PREDICATES = {
     "has_property", "has_value", "uses_method", "uses_material",
@@ -581,11 +583,11 @@ def verify_document(
     source_hash = source.get("sha256")
     coverage = doc.get("coverage") if isinstance(doc.get("coverage"), dict) else {}
     included_sections = {
-        normalized_text(value).casefold() for value in coverage.get("included_sections", [])
+        section_key(value) for value in coverage.get("included_sections", [])
         if isinstance(value, str) and normalized_text(value)
     } if isinstance(coverage.get("included_sections"), list) else set()
     excluded_sections = {
-        normalized_text(value).casefold() for value in coverage.get("excluded_sections", [])
+        section_key(value) for value in coverage.get("excluded_sections", [])
         if isinstance(value, str) and normalized_text(value)
     } if isinstance(coverage.get("excluded_sections"), list) else set()
     if not isinstance(source_hash, str) or not re.fullmatch(r"[0-9a-f]{64}", source_hash):
@@ -662,12 +664,15 @@ def verify_document(
                 results.add("V05", "blocking", "Evidence references a missing anchor.",
                             evidence_path + ".anchor_id", **local_context)
                 continue
-            evidence_section = normalized_text(anchor.get("section")).casefold()
+            evidence_section = section_key(anchor.get("section"))
             if included_sections and evidence_section not in included_sections:
                 results.add("V23", "blocking", "Evidence lies outside coverage.included_sections.",
                             evidence_path + ".anchor_id", **local_context)
             if evidence_section in excluded_sections:
                 results.add("V23", "blocking", "Evidence lies in coverage.excluded_sections.",
+                            evidence_path + ".anchor_id", **local_context)
+            if REFERENCE_HEADING.fullmatch(evidence_section) and evidence_section not in included_sections:
+                results.add("V23", "blocking", "Reference or acknowledgment evidence requires explicit inclusion.",
                             evidence_path + ".anchor_id", **local_context)
             page = item.get("page")
             start, end = parse_page(anchor.get("page")), parse_page(anchor.get("page_end"))
@@ -755,7 +760,12 @@ def verify_document(
 
         candidate = candidate_map.get(source_candidate_id, {}) if isinstance(source_candidate_id, str) else {}
         candidate_text = candidate.get("text") if isinstance(candidate.get("text"), str) else ""
-        source_claim_text = candidate_text or " ".join(direct_quotes)
+        # A candidate can contain clauses of opposite polarity or different modalities.
+        predicate_quotes = [item["quote"] for item in evidence
+                            if isinstance(item, dict) and isinstance(item.get("quote"), str)
+                            and item.get("support") in ("direct", "indirect")
+                            and isinstance(item.get("covers"), list) and "predicate" in item["covers"]]
+        source_claim_text = " ".join(predicate_quotes or direct_quotes) or candidate_text
         if claim.get("polarity") == "affirm" and contains_predicate_negation(source_claim_text):
             results.add("V14", "major", "Source contains predicate negation but polarity is affirm.",
                         base_path + ".polarity", **context)
